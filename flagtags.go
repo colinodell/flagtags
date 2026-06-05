@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
 // Use errors.Is(err, flagtags.ErrX) to check error values
@@ -218,19 +218,19 @@ func flagsFromField(
 }
 
 func stringFlag(name string, value string, destination *string, envVar string, usage string) *cli.StringFlag {
-	return &cli.StringFlag{Name: name, Value: value, EnvVars: []string{envVar}, Destination: destination, Usage: usage}
+	return &cli.StringFlag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
 }
 
 func boolFlag(name string, value bool, destination *bool, envVar string, usage string) *cli.BoolFlag {
-	return &cli.BoolFlag{Name: name, Value: value, EnvVars: []string{envVar}, Destination: destination, Usage: usage}
+	return &cli.BoolFlag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
 }
 
 func intFlag(name string, value int, destination *int, envVar string, usage string) *cli.IntFlag {
-	return &cli.IntFlag{Name: name, Value: value, EnvVars: []string{envVar}, Destination: destination, Usage: usage}
+	return &cli.IntFlag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
 }
 
 func float64Flag(name string, value float64, destination *float64, envVar string, usage string) *cli.Float64Flag {
-	return &cli.Float64Flag{Name: name, Value: value, EnvVars: []string{envVar}, Destination: destination, Usage: usage}
+	return &cli.Float64Flag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
 }
 
 var matchFirstCap = regexp.MustCompile("(.)([A-Z][a-z]+)")

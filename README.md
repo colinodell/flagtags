@@ -10,7 +10,7 @@ Building command-line applications typically requires maintaining configuration 
 
 Keeping these synchronized is tedious, error-prone, and leads to inconsistent naming across your application.
 
-`flagtags` uses struct tags as the single source of truth to automatically generate consistent `urfave/cli/v2` flags with proper naming conventions:
+`flagtags` uses struct tags as the single source of truth to automatically generate consistent `urfave/cli/v3` flags with proper naming conventions:
 
 - **PascalCase** struct fields → **kebab-case** CLI flags → **SCREAMING_SNAKE_CASE** environment variables
 
@@ -26,11 +26,12 @@ go get github.com/sebnyberg/flagtags
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 
 	"github.com/sebnyberg/flagtags"
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
 type Config struct {
@@ -44,17 +45,17 @@ func main() {
 	
 	flags := flagtags.MustParseFlags(&config)
 	
-	app := &cli.App{
+	cmd := &cli.Command{
 		Name:  "myapp",
 		Flags: flags,
-		Action: func(c *cli.Context) error {
+		Action: func(ctx context.Context, cmd *cli.Command) error {
 			// config struct is automatically populated
 			log.Printf("Starting server on port %d", config.Port)
 			return nil
 		},
 	}
 	
-	app.Run(os.Args)
+	cmd.Run(context.Background(), os.Args)
 }
 ```
 
@@ -158,11 +159,12 @@ type Config struct {
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 
 	"github.com/sebnyberg/flagtags"
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
 type Config struct {
@@ -181,17 +183,17 @@ func main() {
 	}
 	flags := flagtags.MustParseFlagsWithOpts(&config, opts)
 
-	app := &cli.App{
+	cmd := &cli.Command{
 		Name:     "server",
 		Usage:    "run the server",
 		Flags:    flags,
-		Action: func(c *cli.Context) error {
+		Action: func(ctx context.Context, cmd *cli.Command) error {
 			fmt.Printf("Config: %+v\n", config)
 			return nil
 		},
 	}
 
-	if err := app.Run(os.Args); err != nil {
+	if err := cmd.Run(context.Background(), os.Args); err != nil {
 		fmt.Println(err)
 		os.Exit(1)
 	}

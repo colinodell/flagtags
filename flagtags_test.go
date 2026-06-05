@@ -5,8 +5,20 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/urfave/cli/v2"
+	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/urfave/cli/v3"
 )
+
+// flagCmpOpts allows comparing cli.Flag values from urfave/cli/v3, which carry
+// unexported internal state and wrap env vars in an unexported value source.
+var flagCmpOpts = cmp.Options{
+	cmpopts.IgnoreUnexported(
+		cli.StringFlag{}, cli.IntFlag{}, cli.BoolFlag{}, cli.Float64Flag{},
+	),
+	cmp.Transformer("EnvKeys", func(vsc cli.ValueSourceChain) []string {
+		return vsc.EnvKeys()
+	}),
+}
 
 type NilInterface interface{}
 
@@ -45,8 +57,8 @@ func Test_ParseFlags_Validation(t *testing.T) {
 			if !errors.Is(gotErr, tc.wantErr) {
 				t.Errorf("expected err: %v, got: %v", tc.wantErr, gotErr)
 			}
-			if !cmp.Equal(gotFlags, tc.wantFlags) {
-				t.Errorf("expected flags did not match result\n%v", cmp.Diff(tc.wantFlags, gotFlags))
+			if !cmp.Equal(gotFlags, tc.wantFlags, flagCmpOpts) {
+				t.Errorf("expected flags did not match result\n%v", cmp.Diff(tc.wantFlags, gotFlags, flagCmpOpts))
 			}
 		})
 	}
@@ -82,84 +94,84 @@ func Test_ParseFlags(t *testing.T) {
 	expected := []cli.Flag{
 		&cli.StringFlag{
 			Name:        "s",
-			EnvVars:     []string{"S"},
+			Sources:     cli.EnvVars("S"),
 			Value:       "s",
 			Destination: &testStruct.S,
 			Usage:       "S",
 		},
 		&cli.IntFlag{
 			Name:        "i",
-			EnvVars:     []string{"I"},
+			Sources:     cli.EnvVars("I"),
 			Value:       1,
 			Destination: &testStruct.I,
 			Usage:       "I",
 		},
 		&cli.BoolFlag{
 			Name:        "b",
-			EnvVars:     []string{"B"},
+			Sources:     cli.EnvVars("B"),
 			Value:       true,
 			Destination: &testStruct.B,
 			Usage:       "B",
 		},
 		&cli.Float64Flag{
 			Name:        "f64",
-			EnvVars:     []string{"F64"},
+			Sources:     cli.EnvVars("F64"),
 			Value:       0.5,
 			Destination: &testStruct.F64,
 			Usage:       "F64",
 		},
 		&cli.StringFlag{
 			Name:        "host-url",
-			EnvVars:     []string{"HOST_URL"},
+			Sources:     cli.EnvVars("HOST_URL"),
 			Value:       "",
 			Destination: &testStruct.HostURL,
 			Usage:       "",
 		},
 		&cli.BoolFlag{
 			Name:        "grpc-enabled",
-			EnvVars:     []string{"GRPC_ENABLED"},
+			Sources:     cli.EnvVars("GRPC_ENABLED"),
 			Value:       false,
 			Destination: &testStruct.GRPCEnabled,
 			Usage:       "",
 		},
 		&cli.StringFlag{
 			Name:        "nested-a",
-			EnvVars:     []string{"NESTED_A"},
+			Sources:     cli.EnvVars("NESTED_A"),
 			Value:       "aa",
 			Destination: &testStruct.Nested.A,
 			Usage:       "",
 		},
 		&cli.StringFlag{
 			Name:        "nested-log-level",
-			EnvVars:     []string{"NESTED_LOG_LEVEL"},
+			Sources:     cli.EnvVars("NESTED_LOG_LEVEL"),
 			Value:       "",
 			Destination: &testStruct.Nested.LogLevel,
 			Usage:       "",
 		},
 		&cli.StringFlag{
 			Name:        "nested-output-format",
-			EnvVars:     []string{"NESTED_OUTPUT_FORMAT"},
+			Sources:     cli.EnvVars("NESTED_OUTPUT_FORMAT"),
 			Value:       "",
 			Destination: &testStruct.Nested.OutputFormat,
 			Usage:       "",
 		},
 		&cli.StringFlag{
 			Name:        "nested-double-path",
-			EnvVars:     []string{"NESTED_DOUBLE_PATH"},
+			Sources:     cli.EnvVars("NESTED_DOUBLE_PATH"),
 			Value:       "mypath",
 			Destination: &testStruct.Nested.DoubleNested.CertPath,
 			Usage:       "",
 		},
 		&cli.StringFlag{
 			Name:        "nested-double-another-path",
-			EnvVars:     []string{"NESTED_DOUBLE_ANOTHER_PATH"},
+			Sources:     cli.EnvVars("NESTED_DOUBLE_ANOTHER_PATH"),
 			Value:       "",
 			Destination: &testStruct.Nested.DoubleNested.AnotherPath,
 			Usage:       "",
 		},
 		&cli.StringFlag{
 			Name:        "ptr-struct-value",
-			EnvVars:     []string{"PTR_STRUCT_VALUE"},
+			Sources:     cli.EnvVars("PTR_STRUCT_VALUE"),
 			Value:       "ptrval",
 			Destination: &testStruct.PtrStruct.Value,
 			Usage:       "",
@@ -170,9 +182,9 @@ func Test_ParseFlags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected nil error, got: %v", err)
 	}
-	if !cmp.Equal(flags, expected) {
+	if !cmp.Equal(flags, expected, flagCmpOpts) {
 		t.Errorf("parsed flags did not match expected, got/want\n%v",
-			cmp.Diff(expected, flags),
+			cmp.Diff(expected, flags, flagCmpOpts),
 		)
 	}
 }
@@ -199,7 +211,7 @@ func Test_ParseFlagsWithOpts(t *testing.T) {
 			want: []cli.Flag{
 				&cli.StringFlag{
 					Name:        "host-url",
-					EnvVars:     []string{"lcHOST_URL"},
+					Sources:     cli.EnvVars("lcHOST_URL"),
 					Value:       "",
 					Destination: &testStruct.HostURL,
 					Usage:       "",
@@ -215,7 +227,7 @@ func Test_ParseFlagsWithOpts(t *testing.T) {
 			want: []cli.Flag{
 				&cli.StringFlag{
 					Name:        "host-url",
-					EnvVars:     []string{"MYAPP_HOST_URL"},
+					Sources:     cli.EnvVars("MYAPP_HOST_URL"),
 					Value:       "",
 					Destination: &testStruct.HostURL,
 					Usage:       "",
@@ -231,7 +243,7 @@ func Test_ParseFlagsWithOpts(t *testing.T) {
 			want: []cli.Flag{
 				&cli.StringFlag{
 					Name:        "myapp-host-url",
-					EnvVars:     []string{"HOST_URL"},
+					Sources:     cli.EnvVars("HOST_URL"),
 					Value:       "",
 					Destination: &testStruct.HostURL,
 					Usage:       "",
@@ -246,10 +258,10 @@ func Test_ParseFlagsWithOpts(t *testing.T) {
 			if err != nil {
 				t.Fatalf("expected nil error, got: %v", err)
 			}
-			if !cmp.Equal(got, tc.want) {
+			if !cmp.Equal(got, tc.want, flagCmpOpts) {
 				t.Errorf(
 					"parsed flags did not match expected, got/want\n%v",
-					cmp.Diff(got, tc.want),
+					cmp.Diff(got, tc.want, flagCmpOpts),
 				)
 			}
 		})
@@ -277,12 +289,12 @@ func Test_ParseFlags_EmbeddedStruct(t *testing.T) {
 		&cli.StringFlag{
 			Name:        "a",
 			Destination: &testStruct.A,
-			EnvVars:     []string{"A"},
+			Sources:     cli.EnvVars("A"),
 		},
 		&cli.StringFlag{
 			Name:        "b",
 			Destination: &testStruct.B,
-			EnvVars:     []string{"B"},
+			Sources:     cli.EnvVars("B"),
 		},
 	}
 
@@ -290,8 +302,8 @@ func Test_ParseFlags_EmbeddedStruct(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected nil error, got: %v", err)
 	}
-	if !cmp.Equal(flags, expected) {
-		t.Errorf("parsed flag did not match expected, got/want\n%v", cmp.Diff(expected, flags))
+	if !cmp.Equal(flags, expected, flagCmpOpts) {
+		t.Errorf("parsed flag did not match expected, got/want\n%v", cmp.Diff(expected, flags, flagCmpOpts))
 	}
 }
 
