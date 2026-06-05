@@ -14,6 +14,7 @@ import (
 var flagCmpOpts = cmp.Options{
 	cmpopts.IgnoreUnexported(
 		cli.StringFlag{}, cli.IntFlag{}, cli.BoolFlag{}, cli.Float64Flag{},
+		cli.StringSliceFlag{}, cli.IntSliceFlag{}, cli.Float64SliceFlag{},
 	),
 	cmp.Transformer("EnvKeys", func(vsc cli.ValueSourceChain) []string {
 		return vsc.EnvKeys()
@@ -304,6 +305,61 @@ func Test_ParseFlags_EmbeddedStruct(t *testing.T) {
 	}
 	if !cmp.Equal(flags, expected, flagCmpOpts) {
 		t.Errorf("parsed flag did not match expected, got/want\n%v", cmp.Diff(expected, flags, flagCmpOpts))
+	}
+}
+
+func Test_ParseFlags_Slices(t *testing.T) {
+	var testStruct struct {
+		Tags    []string  `name:"tags" env:"TAGS" value:"a,b,c" usage:"Tags"`
+		Ports   []int     `name:"ports" value:"80,443"`
+		Weights []float64 `value:"0.5,1.5"`
+		Hosts   []string  // no default -> empty slice
+	}
+
+	expected := []cli.Flag{
+		&cli.StringSliceFlag{
+			Name:        "tags",
+			Sources:     cli.EnvVars("TAGS"),
+			Value:       []string{"a", "b", "c"},
+			Destination: &testStruct.Tags,
+			Usage:       "Tags",
+		},
+		&cli.IntSliceFlag{
+			Name:        "ports",
+			Sources:     cli.EnvVars("PORTS"),
+			Value:       []int{80, 443},
+			Destination: &testStruct.Ports,
+		},
+		&cli.Float64SliceFlag{
+			Name:        "weights",
+			Sources:     cli.EnvVars("WEIGHTS"),
+			Value:       []float64{0.5, 1.5},
+			Destination: &testStruct.Weights,
+		},
+		&cli.StringSliceFlag{
+			Name:        "hosts",
+			Sources:     cli.EnvVars("HOSTS"),
+			Destination: &testStruct.Hosts,
+		},
+	}
+
+	flags, err := ParseFlags(&testStruct)
+	if err != nil {
+		t.Fatalf("expected nil error, got: %v", err)
+	}
+	if !cmp.Equal(flags, expected, flagCmpOpts) {
+		t.Errorf("parsed flags did not match expected, got/want\n%v", cmp.Diff(expected, flags, flagCmpOpts))
+	}
+}
+
+func Test_ParseFlags_UnsupportedSlice(t *testing.T) {
+	testStruct := struct {
+		Flags []bool
+	}{}
+
+	_, err := ParseFlags(&testStruct)
+	if !errors.Is(err, ErrNotSupported) {
+		t.Errorf("expected ErrNotSupported, got: %v", err)
 	}
 }
 

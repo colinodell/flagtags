@@ -58,12 +58,14 @@ func ParseFlags(s interface{}) ([]cli.Flag, error) {
 
 // ParseFlagsWithOpts parses flags from the struct fields and their tags.
 //
-// Supported field types are "int", "string", "bool", "float64".
+// Supported field types are "int", "string", "bool", "float64" and the slice
+// types "[]int", "[]string", "[]float64".
 // Supported tags are "name", "env", "value", "usage".
 //
 // By default (without tags), value is the default value of the primitive type,
 // usage is empty, env is the field name in SCREAMING_SNAKE_CASE, name is the
-// field name in kebab-case.
+// field name in kebab-case. For slice types, the "value" tag is a
+// comma-separated list of defaults (e.g. value:"a,b,c").
 //
 // Please see flagtags.Options for customization.
 func ParseFlagsWithOpts(s interface{}, opts Options) ([]cli.Flag, error) {
@@ -212,9 +214,71 @@ func flagsFromField(
 			return nil, fmt.Errorf("failed to parse provided value '%v' as an int, err: %w", strValue, err)
 		}
 		return []cli.Flag{boolFlag(name, b, dst, env, usage)}, nil
+	case reflect.Slice:
+		return sliceFlagFromField(t, v, name, env, strValue, usage)
 	default:
 		return nil, fmt.Errorf("%w: type '%v' is not supported yet", ErrNotSupported, v.Kind())
 	}
+}
+
+// sliceFlagFromField builds a cli slice flag for a []string, []int or
+// []float64 field. The "value" tag is parsed as a comma-separated list of
+// defaults, mirroring how urfave/cli/v3 parses slice values at runtime (spaces
+// are trimmed for numeric elements but preserved for strings).
+func sliceFlagFromField(
+	t reflect.StructField,
+	v reflect.Value,
+	name, env, strValue, usage string,
+) ([]cli.Flag, error) {
+	iface := v.Addr().Interface()
+
+	switch v.Type().Elem().Kind() {
+	case reflect.String:
+		dst, ok := iface.(*[]string)
+		if !ok {
+			return nil, fmt.Errorf("failed to parse address of field %v", t.Name)
+		}
+		return []cli.Flag{stringSliceFlag(name, splitSliceValue(strValue), dst, env, usage)}, nil
+	case reflect.Int:
+		dst, ok := iface.(*[]int)
+		if !ok {
+			return nil, fmt.Errorf("failed to parse address of field %v", t.Name)
+		}
+		var value []int
+		for _, s := range splitSliceValue(strValue) {
+			i, err := strconv.Atoi(strings.TrimSpace(s))
+			if err != nil {
+				return nil, fmt.Errorf("failed to parse provided value '%v' as an int, err: %w", s, err)
+			}
+			value = append(value, i)
+		}
+		return []cli.Flag{intSliceFlag(name, value, dst, env, usage)}, nil
+	case reflect.Float64:
+		dst, ok := iface.(*[]float64)
+		if !ok {
+			return nil, fmt.Errorf("failed to parse address of field %v", t.Name)
+		}
+		var value []float64
+		for _, s := range splitSliceValue(strValue) {
+			f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+			if err != nil {
+				return nil, fmt.Errorf("failed to parse provided value '%v' as a float64, err: %w", s, err)
+			}
+			value = append(value, f)
+		}
+		return []cli.Flag{float64SliceFlag(name, value, dst, env, usage)}, nil
+	default:
+		return nil, fmt.Errorf("%w: slice of '%v' is not supported yet", ErrNotSupported, v.Type().Elem().Kind())
+	}
+}
+
+// splitSliceValue splits a comma-separated "value" tag, returning nil for an
+// empty string so that the flag default is an empty slice.
+func splitSliceValue(strValue string) []string {
+	if strValue == "" {
+		return nil
+	}
+	return strings.Split(strValue, ",")
 }
 
 func stringFlag(name string, value string, destination *string, envVar string, usage string) *cli.StringFlag {
@@ -231,6 +295,18 @@ func intFlag(name string, value int, destination *int, envVar string, usage stri
 
 func float64Flag(name string, value float64, destination *float64, envVar string, usage string) *cli.Float64Flag {
 	return &cli.Float64Flag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
+}
+
+func stringSliceFlag(name string, value []string, destination *[]string, envVar string, usage string) *cli.StringSliceFlag {
+	return &cli.StringSliceFlag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
+}
+
+func intSliceFlag(name string, value []int, destination *[]int, envVar string, usage string) *cli.IntSliceFlag {
+	return &cli.IntSliceFlag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
+}
+
+func float64SliceFlag(name string, value []float64, destination *[]float64, envVar string, usage string) *cli.Float64SliceFlag {
+	return &cli.Float64SliceFlag{Name: name, Value: value, Sources: cli.EnvVars(envVar), Destination: destination, Usage: usage}
 }
 
 var matchFirstCap = regexp.MustCompile("(.)([A-Z][a-z]+)")

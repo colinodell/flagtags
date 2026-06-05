@@ -72,6 +72,9 @@ This automatically creates:
 | `int` | `IntFlag` | Integer values |
 | `bool` | `BoolFlag` | Boolean flags |
 | `float64` | `Float64Flag` | Floating point values |
+| `[]string` | `StringSliceFlag` | List of text values |
+| `[]int` | `IntSliceFlag` | List of integer values |
+| `[]float64` | `Float64SliceFlag` | List of floating point values |
 
 ## Struct Tags
 
@@ -81,7 +84,7 @@ Customize flag behavior with struct tags:
 |-----|---------|---------|
 | `name` | CLI flag name | Field name in kebab-case |
 | `env` | Environment variable name | Field name in SCREAMING_SNAKE_CASE |
-| `value` | Default value | Go zero value |
+| `value` | Default value (comma-separated for slices) | Go zero value |
 | `usage` | Help text | Empty string |
 
 ## Advanced Usage
@@ -150,6 +153,9 @@ type Config struct {
     
     // Boolean with default true
     EnableMetrics bool `value:"true" usage:"Enable metrics collection"`
+
+    // Slice with comma-separated defaults
+    Origins []string `value:"localhost,example.com" usage:"Allowed origins"`
 }
 ```
 
